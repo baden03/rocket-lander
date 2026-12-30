@@ -1,5 +1,5 @@
 // terrain.js - Updated terrain drawing for a looping terrain
-// version 0.0.2
+// version 0.0.3
 
 import { getBaseSurfaceY } from "./ui.js";
 import { BuildingFactory, Building } from "./buildingFactory.js";
@@ -20,30 +20,45 @@ export class Terrain {
     const baseY = getBaseSurfaceY();
     let x = 0;
     this.lowestTerrainPoint = baseY;
+    let highestPoint = { x: 0, y: baseY };
     
+    // First generate the entire terrain
     while (x < TOTAL_TERRAIN_LENGTH) {
-      let y;
-      // Place a landing pad between 900 and 1100 world units (only once)
-      if (x >= 900 && x < 1100 && !this.landingPad) {
-        y = baseY;
-        this.landingPad = { start: 950, end: 1050 };
-        x += 100; // Skip over landing pad area
-      } else {
-        y = baseY - (Math.random() * 50 - 25);
-        // Update lowest point if this point is lower
-        if (y > this.lowestTerrainPoint) {
-          this.lowestTerrainPoint = y;
-        }
-        x += 10 + Math.random() * 30;
+      let y = baseY - (Math.random() * 50 - 25);
+      // Update lowest and highest points
+      if (y > this.lowestTerrainPoint) {
+        this.lowestTerrainPoint = y;
+      }
+      if (y < highestPoint.y) {
+        highestPoint = { x, y };
       }
       this.points.push({ x, y });
+      x += 10 + Math.random() * 30;
     }
-    // Close the loop by appending a point at TOTAL_TERRAIN_LENGTH with same y as first point.
+
+    // Close the loop by appending a point at TOTAL_TERRAIN_LENGTH with same y as first point
     if (this.points.length > 0) {
       const firstPoint = this.points[0];
       this.points.push({ x: TOTAL_TERRAIN_LENGTH, y: firstPoint.y });
     }
-    //console.log(this.landingPad);
+
+    // Place the landing pad at the highest point, ensuring it's raised above the terrain
+    const padWidth = 100;
+    const padStart = Math.max(0, highestPoint.x - padWidth / 2);
+    const padEnd = Math.min(TOTAL_TERRAIN_LENGTH, padStart + padWidth);
+    const padHeight = highestPoint.y - 100; // Raise the pad 100 pixels above the highest point
+    this.landingPad = { start: padStart, end: padEnd, height: padHeight };
+
+    // Create a flat platform at the landing pad height and lower the terrain around it
+    for (let i = 0; i < this.points.length; i++) {
+      const point = this.points[i];
+      if (point.x >= padStart && point.x <= padEnd) {
+        point.y = padHeight; // Set the platform height
+      } else if (point.x >= padStart - 50 && point.x <= padEnd + 50) {
+        // Lower the terrain around the landing pad by 20px
+        point.y = Math.max(point.y, padHeight + 20);
+      }
+    }
   }
 
   generateCityscape() {
@@ -106,7 +121,7 @@ export class Terrain {
     // Draw the landing pad on all copies.
     if (this.landingPad) {
       const padWidth = this.landingPad.end - this.landingPad.start;
-      const padY = getBaseSurfaceY() - cameraOffsetY;
+      const padY = this.landingPad.height - cameraOffsetY;  // Use the landing pad's height instead of base surface
       for (let i = -1; i <= 1; i++) {
         const padScreenX = this.landingPad.start + i * TOTAL_TERRAIN_LENGTH - cameraOffsetX;
         ctx.save();

@@ -51,6 +51,7 @@ export class Game {
     this.keys = {};
     this.activePointers = {};
     this.endMessageStartTime = null;
+    this.crashReason = null;
     // Camera horizontal offset for scrolling mode
     this.cameraOffsetX = 0;
     this.cameraOffsetY = 0;
@@ -89,6 +90,7 @@ export class Game {
     this.lastTime = 0;
     this.activePointers = {};
     this.endMessageStartTime = null;
+    this.crashReason = null;
     this.cameraOffsetX = 0;
     this.cameraOffsetY = 0;
     this.absoluteCameraOffsetX = 0;
@@ -203,7 +205,7 @@ export class Game {
     if (this.terrain.landingPad &&
         modShipX >= this.terrain.landingPad.start &&
         modShipX <= this.terrain.landingPad.end) {
-      const padY = getBaseSurfaceY();
+      const padY = this.terrain.landingPad.height;
       if (Math.abs(bottomCenter.y - padY) < 5) {
         if (Math.abs(this.rocket.vel.y) < SAFE_VERTICAL_SPEED &&
             Math.abs(this.rocket.vel.x) < SAFE_HORIZONTAL_DRIFT &&
@@ -212,6 +214,13 @@ export class Game {
           console.log("Landed successfully!");
         } else {
           this.rocket.crashed = true;
+          if (Math.abs(this.rocket.vel.y) >= SAFE_VERTICAL_SPEED) {
+            this.crashReason = "Too much vertical velocity!";
+          } else if (Math.abs(this.rocket.vel.x) >= SAFE_HORIZONTAL_DRIFT) {
+            this.crashReason = "Too much horizontal drift!";
+          } else if (Math.abs(this.rocket.angle) >= SAFE_TILT) {
+            this.crashReason = "Too much tilt angle!";
+          }
           console.log("Crash landing!");
         }
         return;
@@ -243,6 +252,7 @@ export class Game {
               point.y >= hitbox.top && 
               point.y <= hitbox.bottom) {
             this.rocket.crashed = true;
+            this.crashReason = "Crashed into a building!";
             console.log("Crashed into an orange building!");
             return;
           }
@@ -256,6 +266,7 @@ export class Game {
           // Simple line-box intersection test
           if (lineIntersectsBox(p1, p2, hitbox)) {
             this.rocket.crashed = true;
+            this.crashReason = "Crashed into a building!";
             console.log("Crashed into an orange building!");
             return;
           }
@@ -272,6 +283,7 @@ export class Game {
         const groundY = p1.y + t * (p2.y - p1.y);
         if (bottomCenter.y >= groundY) {
           this.rocket.crashed = true;
+          this.crashReason = "Crashed on rough terrain!";
           console.log("Crashed on rough terrain!");
           break;
         }
@@ -281,17 +293,10 @@ export class Game {
 
   displayEndMessage(ctx) {
     const messages = [
-      "By the way, in case you did not know:",
+      this.rocket.crashed ? this.crashReason : "By the way, in case you did not know:",
       "Left Shift and Right Shift control the rocket's thrust...",
       "...as do the left/right arrow keys.",
       "Q and E control the rocket's pitch.",
-      /*
-      "This is just a prototype build with a super cool 7-year-old;",
-      "levels and other features are coming...",
-      "...maybe.",
-      "So show a little kindness, mmkay?",
-      "Forks and pull requests are welcome."
-      */
     ];
     if (!this.endMessageStartTime) {
       this.endMessageStartTime = performance.now();
